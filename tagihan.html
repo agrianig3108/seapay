@@ -1,0 +1,152 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>SeaPay - Bayar Tagihan</title>
+  <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;600;700;800&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css">
+  <link rel="stylesheet" href="css/style.css">
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
+</head>
+<body>
+  <div class="app-shell">
+    <aside class="sidebar">
+      <a href="index.html" class="brand">
+        <div class="brand-icon">S</div>
+        <div class="brand-text"><h1>SeaPay</h1><span>Multi-Bill & Top-Up</span></div>
+      </a>
+      <nav class="nav-menu">
+        <a href="index.html" class="nav-link"><i class="fa-solid fa-house"></i><span>Beranda</span></a>
+        <a href="tagihan.html" class="nav-link active"><i class="fa-solid fa-file-invoice-dollar"></i><span>Bayar Tagihan</span></a>
+        <a href="spp.html" class="nav-link"><i class="fa-solid fa-graduation-cap"></i><span>Biaya Kuliah / SPP</span></a>
+        <a href="pulsa.html" class="nav-link"><i class="fa-solid fa-mobile-screen-button"></i><span>Pulsa & Paket</span></a>
+        <a href="riwayat.html" class="nav-link"><i class="fa-solid fa-clock-rotate-left"></i><span>Riwayat Transaksi</span></a>
+      </nav>
+      <div class="sidebar-footer">
+        <span>Mode Gelap</span>
+        <button class="btn btn-outline btn-sm" onclick="toggleTheme()"><i class="fa-solid fa-moon"></i></button>
+      </div>
+    </aside>
+
+    <main class="main-content">
+      <div class="topbar">
+        <div>
+          <h2>Bayar Tagihan Umum</h2>
+          <p>Listrik PLN, Air PDAM, Internet, dan Seminar/Event</p>
+        </div>
+      </div>
+
+      <div class="grid-asymmetric">
+        <div class="card">
+          <div style="display:flex;gap:10px;margin-bottom:20px;flex-wrap:wrap;">
+            <button class="btn btn-primary cat-btn" data-cat="pln" onclick="switchCat('pln')"><i class="fa-solid fa-bolt"></i> PLN</button>
+            <button class="btn btn-outline cat-btn" data-cat="pdam" onclick="switchCat('pdam')"><i class="fa-solid fa-droplet"></i> PDAM</button>
+            <button class="btn btn-outline cat-btn" data-cat="internet" onclick="switchCat('internet')"><i class="fa-solid fa-wifi"></i> Internet</button>
+            <button class="btn btn-outline cat-btn" data-cat="seminar" onclick="switchCat('seminar')"><i class="fa-solid fa-ticket"></i> Seminar/Event</button>
+          </div>
+
+          <div class="form-group">
+            <label class="form-label" id="billInputLabel">Nomor Pelanggan PLN (12 digit angka)</label>
+            <input type="text" id="billIdInput" class="form-control" placeholder="Contoh: 512345678901">
+            <div class="error-text" id="billError"></div>
+          </div>
+
+          <div style="margin-bottom:18px;">
+            <span style="font-size:12px;color:var(--sb-text-muted);display:block;margin-bottom:6px;">Klik contoh ID dummy:</span>
+            <div id="dummyPills" style="display:flex;gap:8px;flex-wrap:wrap;"></div>
+          </div>
+
+          <button id="checkBillBtn" class="btn btn-primary" onclick="checkBill()">
+            <i class="fa-solid fa-magnifying-glass"></i> Cek Tagihan
+          </button>
+        </div>
+
+        <div class="card" id="billResultCard">
+          <div style="text-align:center;color:var(--sb-text-muted);padding:40px 10px;">
+            <i class="fa-solid fa-file-invoice" style="font-size:40px;margin-bottom:10px;opacity:0.4;"></i>
+            <p>Masukkan nomor pelanggan lalu klik <strong>Cek Tagihan</strong> untuk melihat rincian.</p>
+          </div>
+        </div>
+      </div>
+    </main>
+  </div>
+
+  <script src="js/data.js"></script>
+  <script src="js/app.js"></script>
+  <script>
+    let activeCat = "pln";
+    const labels = {
+      pln: "Nomor Pelanggan PLN (12 digit angka)",
+      pdam: "Nomor Pelanggan PDAM (10 digit angka)",
+      internet: "ID Pelanggan Internet (12 digit angka)",
+      seminar: "Kode Referensi Seminar / Event (Alphanumeric)"
+    };
+
+    function switchCat(cat) {
+      activeCat = cat;
+      document.querySelectorAll(".cat-btn").forEach(btn => {
+        const active = btn.dataset.cat === cat;
+        btn.className = `btn ${active ? "btn-primary" : "btn-outline"} cat-btn`;
+      });
+      document.getElementById("billInputLabel").textContent = labels[cat];
+      document.getElementById("billIdInput").value = "";
+      document.getElementById("billError").style.display = "none";
+      const pills = Object.keys(billData[cat]);
+      document.getElementById("dummyPills").innerHTML = pills.map(id =>
+        `<button class="pill-btn" onclick="document.getElementById('billIdInput').value='${id}'">${id}</button>`
+      ).join("");
+    }
+
+    function checkBill() {
+      const id = document.getElementById("billIdInput").value.trim();
+      const err = document.getElementById("billError");
+      const validFormat = activeCat === "seminar" ? /^[a-zA-Z0-9]{8,15}$/.test(id) : /^\d{8,14}$/.test(id);
+      if (!validFormat) {
+        err.textContent = activeCat === "seminar" ? "Kode minimal 8 karakter alphanumeric." : "Nomor pelanggan minimal 8–12 digit angka.";
+        err.style.display = "block";
+        return;
+      }
+      err.style.display = "none";
+      const btn = document.getElementById("checkBillBtn");
+      btn.disabled = true;
+      btn.innerHTML = `<div class="spinner"></div> Mengecek...`;
+
+      setTimeout(() => {
+        btn.disabled = false;
+        btn.innerHTML = `<i class="fa-solid fa-magnifying-glass"></i> Cek Tagihan`;
+        const record = billData[activeCat][id];
+        const card = document.getElementById("billResultCard");
+        if (!record) {
+          showToast("ID Pelanggan tidak ditemukan!", "error");
+          card.innerHTML = `<div style="text-align:center;color:var(--sb-danger);padding:30px;">Data tidak ditemukan. Gunakan salah satu ID dummy.</div>`;
+          return;
+        }
+        const total = record.amount + record.fine;
+        card.innerHTML = `
+          <span class="badge badge-teal" style="margin-bottom:8px;">${activeCat.toUpperCase()}</span>
+          <h3 style="font-size:18px;font-weight:800;margin-bottom:14px;">Rincian Tagihan</h3>
+          <div style="display:flex;flex-direction:column;gap:10px;font-size:13.5px;margin-bottom:20px;">
+            <div style="display:flex;justify-content:space-between;"><span style="color:var(--sb-text-muted);">Nama</span><strong>${record.name}</strong></div>
+            <div style="display:flex;justify-content:space-between;"><span style="color:var(--sb-text-muted);">Keterangan</span><strong>${record.address}</strong></div>
+            <div style="display:flex;justify-content:space-between;"><span style="color:var(--sb-text-muted);">Periode</span><strong>${record.period}</strong></div>
+            <div style="display:flex;justify-content:space-between;"><span style="color:var(--sb-text-muted);">Jatuh Tempo</span><strong>${record.dueDate}</strong></div>
+            <div style="display:flex;justify-content:space-between;"><span style="color:var(--sb-text-muted);">Tagihan Pokok</span><strong>${formatRupiah(record.amount)}</strong></div>
+            <div style="display:flex;justify-content:space-between;"><span style="color:var(--sb-text-muted);">Denda</span><strong>${formatRupiah(record.fine)}</strong></div>
+            <div style="display:flex;justify-content:space-between;border-top:1px dashed var(--sb-border);padding-top:10px;font-size:17px;color:var(--sb-primary);"><span>Total Bayar</span><strong>${formatRupiah(total)}</strong></div>
+          </div>
+          <button class="btn btn-primary" style="width:100%;" onclick='openPaymentModal(${JSON.stringify({ category: activeCat.toUpperCase(), title: `${record.name} (${record.period})`, ref: id, amount: total })})'>
+            Lanjut ke Pembayaran
+          </button>
+        `;
+      }, 800);
+    }
+
+    document.addEventListener("DOMContentLoaded", () => {
+      const urlCat = new URLSearchParams(window.location.search).get("cat");
+      switchCat(urlCat && billData[urlCat] ? urlCat : "pln");
+    });
+  </script>
+</body>
+</html>

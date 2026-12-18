@@ -1,0 +1,134 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>SeaPay - Riwayat Transaksi</title>
+  <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;600;700;800&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css">
+  <link rel="stylesheet" href="css/style.css">
+  <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
+</head>
+<body>
+  <div class="app-shell">
+    <aside class="sidebar">
+      <a href="index.html" class="brand">
+        <div class="brand-icon">S</div>
+        <div class="brand-text"><h1>SeaPay</h1><span>Multi-Bill & Top-Up</span></div>
+      </a>
+      <nav class="nav-menu">
+        <a href="index.html" class="nav-link"><i class="fa-solid fa-house"></i><span>Beranda</span></a>
+        <a href="tagihan.html" class="nav-link"><i class="fa-solid fa-file-invoice-dollar"></i><span>Bayar Tagihan</span></a>
+        <a href="spp.html" class="nav-link"><i class="fa-solid fa-graduation-cap"></i><span>Biaya Kuliah / SPP</span></a>
+        <a href="pulsa.html" class="nav-link"><i class="fa-solid fa-mobile-screen-button"></i><span>Pulsa & Paket</span></a>
+        <a href="riwayat.html" class="nav-link active"><i class="fa-solid fa-clock-rotate-left"></i><span>Riwayat Transaksi</span></a>
+      </nav>
+      <div class="sidebar-footer">
+        <span>Mode Gelap</span>
+        <button class="btn btn-outline btn-sm" onclick="toggleTheme()"><i class="fa-solid fa-moon"></i></button>
+      </div>
+    </aside>
+
+    <main class="main-content">
+      <div class="topbar">
+        <div>
+          <h2>Riwayat Transaksi</h2>
+          <p>Semua bukti transaksi tersimpan otomatis di localStorage browser</p>
+        </div>
+        <button class="btn btn-outline" onclick="clearAllHistory()"><i class="fa-solid fa-trash"></i> Hapus Semua</button>
+      </div>
+
+      <div class="grid-asymmetric">
+        <div class="card">
+          <div style="display:flex;gap:10px;margin-bottom:16px;">
+            <input type="text" id="searchInput" class="form-control" placeholder="Cari transaksi / ID..." oninput="renderHistory()">
+            <select id="filterCat" class="form-control" style="max-width:190px;" onchange="renderHistory()">
+              <option value="ALL">Semua Kategori</option>
+              <option value="PLN">PLN</option>
+              <option value="PDAM">PDAM</option>
+              <option value="INTERNET">Internet</option>
+              <option value="SEMINAR">Seminar</option>
+              <option value="Biaya Kuliah / SPP">Biaya Kuliah / SPP</option>
+              <option value="Pulsa & Paket">Pulsa & Paket</option>
+            </select>
+          </div>
+          <div class="table-wrap">
+            <table>
+              <thead><tr><th>Tanggal</th><th>Kategori</th><th>Detail</th><th>Metode</th><th>Total</th><th>Aksi</th></tr></thead>
+              <tbody id="historyTableBody"></tbody>
+            </table>
+          </div>
+        </div>
+
+        <div class="card">
+          <h3 style="font-size:16px;font-weight:800;margin-bottom:14px;">Statistik Pengeluaran</h3>
+          <canvas id="expenseChart" height="240"></canvas>
+        </div>
+      </div>
+    </main>
+  </div>
+
+  <script src="js/data.js"></script>
+  <script src="js/app.js"></script>
+  <script>
+    let chartInstance = null;
+
+    function renderHistory() {
+      const q = document.getElementById("searchInput").value.toLowerCase();
+      const cat = document.getElementById("filterCat").value;
+      const all = getHistory();
+      const filtered = all.filter(tx => {
+        const matchCat = cat === "ALL" || tx.category === cat;
+        const matchQ = tx.title.toLowerCase().includes(q) || tx.id.toLowerCase().includes(q) || tx.ref.toLowerCase().includes(q);
+        return matchCat && matchQ;
+      });
+
+      const body = document.getElementById("historyTableBody");
+      if (!filtered.length) {
+        body.innerHTML = `<tr><td colspan="6" style="text-align:center;color:var(--sb-text-muted);padding:24px;">Tidak ada transaksi yang cocok.</td></tr>`;
+      } else {
+        body.innerHTML = filtered.map(tx => `
+          <tr>
+            <td>${tx.date}</td>
+            <td><span class="badge badge-teal">${tx.category}</span></td>
+            <td><strong>${tx.title}</strong><div style="font-size:11px;color:var(--sb-text-muted);">${tx.ref}</div></td>
+            <td>${tx.method}</td>
+            <td style="font-weight:700;color:var(--sb-primary);">${formatRupiah(tx.amount)}</td>
+            <td><button class="btn btn-outline btn-sm" onclick='openReceiptModal(${JSON.stringify(tx)})'>Struk</button></td>
+          </tr>
+        `).join("");
+      }
+      renderChart(all);
+    }
+
+    function renderChart(data) {
+      const totals = {};
+      data.forEach(tx => { totals[tx.category] = (totals[tx.category] || 0) + tx.amount; });
+      const ctx = document.getElementById("expenseChart");
+      if (chartInstance) chartInstance.destroy();
+      chartInstance = new Chart(ctx, {
+        type: "doughnut",
+        data: {
+          labels: Object.keys(totals).length ? Object.keys(totals) : ["Belum ada data"],
+          datasets: [{
+            data: Object.values(totals).length ? Object.values(totals) : [1],
+            backgroundColor: ["#0D9488", "#14B8A6", "#10B981", "#2DD4BF", "#059669", "#0F766E"]
+          }]
+        },
+        options: { plugins: { legend: { position: "bottom" } } }
+      });
+    }
+
+    function clearAllHistory() {
+      if (confirm("Hapus semua riwayat transaksi?")) {
+        localStorage.removeItem(STORAGE_KEYS.HISTORY);
+        showToast("Riwayat transaksi berhasil dihapus", "info");
+        renderHistory();
+      }
+    }
+
+    document.addEventListener("DOMContentLoaded", renderHistory);
+  </script>
+</body>
+</html>

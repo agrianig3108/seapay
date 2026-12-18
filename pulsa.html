@@ -1,0 +1,151 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>SeaPay - Pulsa & Paket Data</title>
+  <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;600;700;800&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css">
+  <link rel="stylesheet" href="css/style.css">
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
+</head>
+<body>
+  <div class="app-shell">
+    <aside class="sidebar">
+      <a href="index.html" class="brand">
+        <div class="brand-icon">S</div>
+        <div class="brand-text"><h1>SeaPay</h1><span>Multi-Bill & Top-Up</span></div>
+      </a>
+      <nav class="nav-menu">
+        <a href="index.html" class="nav-link"><i class="fa-solid fa-house"></i><span>Beranda</span></a>
+        <a href="tagihan.html" class="nav-link"><i class="fa-solid fa-file-invoice-dollar"></i><span>Bayar Tagihan</span></a>
+        <a href="spp.html" class="nav-link"><i class="fa-solid fa-graduation-cap"></i><span>Biaya Kuliah / SPP</span></a>
+        <a href="pulsa.html" class="nav-link active"><i class="fa-solid fa-mobile-screen-button"></i><span>Pulsa & Paket</span></a>
+        <a href="riwayat.html" class="nav-link"><i class="fa-solid fa-clock-rotate-left"></i><span>Riwayat Transaksi</span></a>
+      </nav>
+      <div class="sidebar-footer">
+        <span>Mode Gelap</span>
+        <button class="btn btn-outline btn-sm" onclick="toggleTheme()"><i class="fa-solid fa-moon"></i></button>
+      </div>
+    </aside>
+
+    <main class="main-content">
+      <div class="topbar">
+        <div>
+          <h2>Isi Pulsa & Paket Data</h2>
+          <p>Deteksi otomatis provider berdasarkan prefix nomor HP</p>
+        </div>
+      </div>
+
+      <div class="grid-asymmetric">
+        <div class="card">
+          <div class="form-group">
+            <label class="form-label">Nomor Handphone (10–13 digit, awalan 08)</label>
+            <input type="text" id="phoneInput" class="form-control" placeholder="Contoh: 081234567890" oninput="detectProvider()">
+            <div id="providerBadge" style="margin-top:8px;"></div>
+          </div>
+
+          <div class="grid-3" id="providerGrid" style="margin-bottom:20px;"></div>
+
+          <h4 style="font-size:14px;font-weight:700;margin-bottom:10px;">Pilih Nominal Pulsa</h4>
+          <div class="grid-3" id="nominalGrid" style="margin-bottom:20px;"></div>
+
+          <h4 style="font-size:14px;font-weight:700;margin-bottom:10px;">Atau Pilih Paket Data</h4>
+          <div class="grid-2" id="packageGrid"></div>
+        </div>
+
+        <div class="card">
+          <h3 style="font-size:16px;font-weight:800;margin-bottom:14px;">Preview Pembelian</h3>
+          <div style="display:flex;flex-direction:column;gap:12px;font-size:14px;margin-bottom:20px;">
+            <div style="display:flex;justify-content:space-between;"><span style="color:var(--sb-text-muted);">Nomor Tujuan</span><strong id="prevPhone">-</strong></div>
+            <div style="display:flex;justify-content:space-between;"><span style="color:var(--sb-text-muted);">Provider</span><strong id="prevProvider">-</strong></div>
+            <div style="display:flex;justify-content:space-between;"><span style="color:var(--sb-text-muted);">Produk</span><strong id="prevItem">-</strong></div>
+            <div style="display:flex;justify-content:space-between;border-top:1px dashed var(--sb-border);padding-top:12px;font-size:18px;color:var(--sb-primary);"><span>Harga</span><strong id="prevPrice">Rp0</strong></div>
+          </div>
+          <button class="btn btn-primary" style="width:100%;" onclick="submitPulsa()">Beli Sekarang</button>
+        </div>
+      </div>
+    </main>
+  </div>
+
+  <script src="js/data.js"></script>
+  <script src="js/app.js"></script>
+  <script>
+    let selectedProvider = null;
+    let selectedItem = null;
+
+    function renderProviders() {
+      document.getElementById("providerGrid").innerHTML = providers.map(p => `
+        <div class="method-card" id="prov-${p.id}" onclick="selectProvider('${p.id}')">
+          <span style="display:inline-block;width:10px;height:10px;border-radius:50%;background:${p.color};margin-right:6px;"></span>${p.name}
+        </div>`).join("");
+
+      document.getElementById("nominalGrid").innerHTML = pulsaNominals.map(n => `
+        <div class="method-card prod-card" onclick="selectProduct('Pulsa ${formatRupiah(n)}', ${n + 1500}, this)">
+          <div style="font-weight:800;">${formatRupiah(n)}</div>
+          <div style="font-size:11px;color:var(--sb-text-muted);">Harga ${formatRupiah(n + 1500)}</div>
+        </div>`).join("");
+
+      document.getElementById("packageGrid").innerHTML = dataPackages.map(pkg => `
+        <div class="method-card prod-card" style="text-align:left;" onclick="selectProduct('${pkg.name}', ${pkg.price}, this)">
+          <div style="font-weight:700;">${pkg.name}</div>
+          <div style="color:var(--sb-primary);font-weight:800;margin-top:4px;">${formatRupiah(pkg.price)}</div>
+        </div>`).join("");
+    }
+
+    function detectProvider() {
+      const phone = document.getElementById("phoneInput").value.trim();
+      document.getElementById("prevPhone").textContent = phone || "-";
+      const prefix = phone.slice(0, 4);
+      const found = providers.find(p => p.prefixes.includes(prefix));
+      if (found) {
+        selectProvider(found.id);
+        document.getElementById("providerBadge").innerHTML = `<span class="badge badge-success">Provider terdeteksi: ${found.name}</span>`;
+      } else {
+        document.getElementById("providerBadge").innerHTML = "";
+      }
+    }
+
+    function selectProvider(id) {
+      selectedProvider = providers.find(p => p.id === id);
+      document.querySelectorAll("[id^='prov-']").forEach(el => el.classList.remove("selected"));
+      const el = document.getElementById(`prov-${id}`);
+      if (el) el.classList.add("selected");
+      document.getElementById("prevProvider").textContent = selectedProvider ? selectedProvider.name : "-";
+    }
+
+    function selectProduct(name, price, el) {
+      selectedItem = { name, price };
+      document.querySelectorAll(".prod-card").forEach(c => c.classList.remove("selected"));
+      el.classList.add("selected");
+      document.getElementById("prevItem").textContent = name;
+      document.getElementById("prevPrice").textContent = formatRupiah(price);
+    }
+
+    function submitPulsa() {
+      const phone = document.getElementById("phoneInput").value.trim();
+      if (!/^08\d{8,11}$/.test(phone)) {
+        showToast("Nomor HP tidak valid! (10–13 digit, mulai 08)", "error");
+        return;
+      }
+      if (!selectedProvider) {
+        showToast("Pilih provider terlebih dahulu!", "error");
+        return;
+      }
+      if (!selectedItem) {
+        showToast("Pilih nominal pulsa atau paket data!", "error");
+        return;
+      }
+      openPaymentModal({
+        category: "Pulsa & Paket",
+        title: `${selectedProvider.name} - ${selectedItem.name}`,
+        ref: phone,
+        amount: selectedItem.price
+      });
+    }
+
+    document.addEventListener("DOMContentLoaded", renderProviders);
+  </script>
+</body>
+</html>
