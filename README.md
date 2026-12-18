@@ -8,6 +8,7 @@ Desain menggunakan tema warna **hijau/teal (`#0D9488`)** untuk kesan keuangan ya
 - **Nama:** Agriani Guningsih
 - **NIM:** 231011403007 (Ganjil - Fokus Desktop)
 - **Program Studi:** Teknik Informatika - Universitas Pamulang
+- **link Demo:** https://agrianig3108.github.io/seapay/
 
 ## Cara Menjalankan
 1. Unduh atau clone repository ini.
